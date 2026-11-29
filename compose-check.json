@@ -1,0 +1,188 @@
+﻿{
+  "name": "cybersecurity-hybrid-datacenter",
+  "networks": {
+    "net-hybrid-link": {
+      "name": "net-hybrid-link",
+      "driver": "bridge",
+      "ipam": {},
+      "internal": true
+    },
+    "net-private-dc": {
+      "name": "net-private-dc",
+      "driver": "bridge",
+      "ipam": {},
+      "internal": true
+    },
+    "net-vpc-app": {
+      "name": "net-vpc-app",
+      "driver": "bridge",
+      "ipam": {},
+      "internal": true
+    },
+    "net-vpc-web": {
+      "name": "net-vpc-web",
+      "driver": "bridge",
+      "ipam": {}
+    },
+    "net-vpn-app": {
+      "name": "net-vpn-app",
+      "driver": "bridge",
+      "ipam": {},
+      "internal": true
+    },
+    "net-vpn-entry": {
+      "name": "net-vpn-entry",
+      "driver": "bridge",
+      "ipam": {}
+    }
+  },
+  "services": {
+    "app-server": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\appserver",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "app-server",
+      "depends_on": {
+        "database": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "DB_HOST": "database",
+        "DB_PORT": "5432",
+        "LEGACY_SERVICE_URL": "http://dc-gateway:6000"
+      },
+      "networks": {
+        "net-hybrid-link": null,
+        "net-vpc-app": null,
+        "net-vpc-web": null,
+        "net-vpn-app": null
+      },
+      "restart": "unless-stopped"
+    },
+    "cloud-gateway": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\gateway",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "cloud-gateway",
+      "depends_on": {
+        "web": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "networks": {
+        "net-vpc-web": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 80,
+          "published": "8081",
+          "protocol": "tcp"
+        }
+      ],
+      "restart": "unless-stopped"
+    },
+    "database": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\db",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "database",
+      "entrypoint": null,
+      "environment": {
+        "POSTGRES_DB": "coursedb",
+        "POSTGRES_PASSWORD": "change_me_in_real_deployment",
+        "POSTGRES_USER": "appuser"
+      },
+      "networks": {
+        "net-vpc-app": null
+      },
+      "restart": "unless-stopped"
+    },
+    "dc-gateway": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\dc-gateway",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "dc-gateway",
+      "entrypoint": null,
+      "networks": {
+        "net-hybrid-link": null,
+        "net-private-dc": null
+      },
+      "restart": "unless-stopped"
+    },
+    "faculty-vpn": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\faculty-vpn",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "faculty-vpn",
+      "entrypoint": null,
+      "networks": {
+        "net-private-dc": null,
+        "net-vpn-app": null,
+        "net-vpn-entry": null
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "target": 22,
+          "published": "2222",
+          "protocol": "tcp"
+        }
+      ],
+      "restart": "unless-stopped"
+    },
+    "legacy-service": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\appserver",
+        "dockerfile": "Dockerfile"
+      },
+      "command": [
+        "python3",
+        "legacy_service.py"
+      ],
+      "container_name": "legacy-service",
+      "entrypoint": null,
+      "networks": {
+        "net-private-dc": null
+      },
+      "restart": "unless-stopped"
+    },
+    "web": {
+      "build": {
+        "context": "C:\\Users\\Prabhakar.p\\Downloads\\CyberSecurity-Hybrid-Datacenter\\CyberSecurity-Hybrid-Datacenter\\source\\web",
+        "dockerfile": "Dockerfile"
+      },
+      "command": null,
+      "container_name": "web-app",
+      "depends_on": {
+        "app-server": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "entrypoint": null,
+      "environment": {
+        "APP_SERVER_URL": "http://app-server:5000"
+      },
+      "networks": {
+        "net-vpc-web": null
+      },
+      "restart": "unless-stopped"
+    }
+  }
+}

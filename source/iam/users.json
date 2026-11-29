@@ -1,0 +1,7 @@
+[
+  { "username": "alice_admin",   "role": "Administrator",         "department": "IT Security" },
+  { "username": "bob_dev",       "role": "Developer",             "department": "Application Development" },
+  { "username": "carol_dba",     "role": "DatabaseAdministrator", "department": "Database Team" },
+  { "username": "dave_faculty",  "role": "Faculty",               "department": "Computer Science" },
+  { "username": "erin_guest",    "role": "Guest",                 "department": "External" }
+]

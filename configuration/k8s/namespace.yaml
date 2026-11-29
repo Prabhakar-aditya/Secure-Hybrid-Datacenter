@@ -1,0 +1,13 @@
+# CONCEPTUAL DEMONSTRATION (not part of the core running project).
+# Shows how the SAME segmentation model implemented with Docker networks
+# above would be expressed in a Kubernetes-orchestrated environment
+# (e.g. OpenShift on-prem, or GKE/EKS/AKS in the public cloud), per the
+# problem statement's mention of Kubernetes-orchestrated microservices.
+#
+# Apply with: kubectl apply -f namespace.yaml  (requires Minikube/kind/cluster)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hybrid-app
+  labels:
+    project: cybersecurity-hybrid-datacenter

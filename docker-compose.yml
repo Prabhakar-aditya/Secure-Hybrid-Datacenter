@@ -1,0 +1,225 @@
+version: "3.9"
+
+# ============================================================================
+# CyberSecurity-Hybrid-Datacenter
+# Simulated secure hybrid datacenter + public cloud architecture
+#
+# NETWORK-AS-SEGMENTATION MODEL
+#
+#   net-vpc-web      -> Cloud "Web VPC"        (internet-facing tier)
+#   net-vpc-app      -> Cloud "App/DB VPC"     (private inter-tier network)
+#   net-hybrid-link  -> Simulated site-to-site VPN / hybrid connection
+#   net-private-dc   -> Private Datacenter zone
+#   net-vpn-entry    -> Faculty VPN entry network
+#   net-vpn-app      -> Dedicated faculty -> app-server path
+#
+# net-vpn-app is intentionally shared ONLY by faculty-vpn and app-server.
+# This prevents faculty-vpn from gaining access to the database network.
+# SSH PermitOpen further restricts faculty to app-server:5000.
+# ============================================================================
+
+networks:
+
+  # ---------------------------------------------------------------------
+  # CLOUD WEB VPC
+  # ---------------------------------------------------------------------
+  net-vpc-web:
+    driver: bridge
+    name: net-vpc-web
+
+  # ---------------------------------------------------------------------
+  # CLOUD APP / DATABASE VPC
+  # ---------------------------------------------------------------------
+  net-vpc-app:
+    driver: bridge
+    name: net-vpc-app
+    internal: true
+
+  # ---------------------------------------------------------------------
+  # HYBRID / SITE-TO-SITE LINK
+  # ---------------------------------------------------------------------
+  net-hybrid-link:
+    driver: bridge
+    name: net-hybrid-link
+    internal: true
+
+  # ---------------------------------------------------------------------
+  # PRIVATE DATACENTER
+  # ---------------------------------------------------------------------
+  net-private-dc:
+    driver: bridge
+    name: net-private-dc
+    internal: true
+
+  # ---------------------------------------------------------------------
+  # FACULTY VPN ENTRY
+  # ---------------------------------------------------------------------
+  net-vpn-entry:
+    driver: bridge
+    name: net-vpn-entry
+
+  # ---------------------------------------------------------------------
+  # DEDICATED FACULTY -> APPLICATION PATH
+  #
+  # ONLY faculty-vpn and app-server use this network.
+  # This avoids giving faculty-vpn access to net-vpc-app/database.
+  # ---------------------------------------------------------------------
+  net-vpn-app:
+    driver: bridge
+    name: net-vpn-app
+    internal: true
+
+
+services:
+
+  # =====================================================================
+  # CLOUD: WEB VPC
+  # =====================================================================
+
+  cloud-gateway:
+    build: ./source/gateway
+    container_name: cloud-gateway
+
+    ports:
+      - "8081:80"
+
+    networks:
+      - net-vpc-web
+
+    depends_on:
+      - web
+
+    restart: unless-stopped
+
+
+  web:
+    build: ./source/web
+    container_name: web-app
+
+    networks:
+      - net-vpc-web
+
+    # Web can reach app-server because they share net-vpc-web.
+    # Web does NOT have access to the database network.
+
+    environment:
+      - APP_SERVER_URL=http://app-server:5000
+
+    depends_on:
+      - app-server
+
+    restart: unless-stopped
+
+
+  # =====================================================================
+  # CLOUD: APPLICATION SERVER
+  # =====================================================================
+
+  app-server:
+    build: ./source/appserver
+    container_name: app-server
+
+    networks:
+      # Web tier -> application
+      - net-vpc-web
+
+      # Application -> database
+      - net-vpc-app
+
+      # Application -> datacenter gateway
+      - net-hybrid-link
+
+      # Faculty VPN -> application
+      # Dedicated network; NOT the database network.
+      - net-vpn-app
+
+    environment:
+      - DB_HOST=database
+      - DB_PORT=5432
+      - LEGACY_SERVICE_URL=http://dc-gateway:6000
+
+    depends_on:
+      - database
+
+    restart: unless-stopped
+
+
+  # =====================================================================
+  # DATABASE
+  # =====================================================================
+
+  database:
+    build: ./source/db
+    container_name: database
+
+    networks:
+      # Database is ONLY reachable from app-server.
+      - net-vpc-app
+
+    environment:
+      - POSTGRES_USER=appuser
+      - POSTGRES_PASSWORD=change_me_in_real_deployment
+      - POSTGRES_DB=coursedb
+
+    restart: unless-stopped
+
+
+  # =====================================================================
+  # HYBRID LINK / DATACENTER GATEWAY
+  # =====================================================================
+
+  dc-gateway:
+    build: ./source/dc-gateway
+    container_name: dc-gateway
+
+    networks:
+      # Cloud/application side
+      - net-hybrid-link
+
+      # Private datacenter side
+      - net-private-dc
+
+    restart: unless-stopped
+
+
+  # =====================================================================
+  # PRIVATE DATACENTER LEGACY SERVICE
+  # =====================================================================
+
+  legacy-service:
+    build: ./source/appserver
+    container_name: legacy-service
+
+    command: ["python3", "legacy_service.py"]
+
+    networks:
+      # Only private DC and dc-gateway can reach this service.
+      - net-private-dc
+
+    restart: unless-stopped
+
+
+  # =====================================================================
+  # FACULTY VPN / SSH BASTION
+  # =====================================================================
+
+  faculty-vpn:
+    build: ./source/faculty-vpn
+    container_name: faculty-vpn
+
+    ports:
+      # Faculty connects from host/home/campus through SSH.
+      - "2222:22"
+
+    networks:
+      # Private DC side
+      - net-private-dc
+
+      # VPN entry side
+      - net-vpn-entry
+
+      # Dedicated path to application server.
+      # IMPORTANT: this is NOT net-vpc-app.
+      - net-vpn-app
+
+    restart: unless-stopped

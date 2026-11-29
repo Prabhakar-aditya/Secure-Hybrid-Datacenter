@@ -1,0 +1,24 @@
+# Allows ONLY pods labeled tier=app-server to reach pods labeled tier=database,
+# on port 5432. Because the "web" tier is not named as a source here (and
+# default-deny-all blocks everything else), a pod with tier=web is
+# structurally unable to reach the database directly - this is the
+# Kubernetes equivalent of Test T-02 (Internet/Web -> Database = BLOCKED).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-db
+  namespace: hybrid-app
+spec:
+  podSelector:
+    matchLabels:
+      tier: database
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              tier: app-server
+      ports:
+        - protocol: TCP
+          port: 5432

@@ -1,0 +1,13 @@
+# Zero-trust baseline: by default, NOTHING in the namespace can talk to
+# anything else. Every permitted flow below must be explicitly allow-listed.
+# This is the Kubernetes equivalent of "default deny" security groups.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: hybrid-app
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

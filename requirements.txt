@@ -1,0 +1,4 @@
+# Only needed to run source/iam/iam_api.py standalone (outside Docker).
+# The Docker containers install their own dependencies via their Dockerfiles.
+flask==3.0.3
+requests==2.32.3

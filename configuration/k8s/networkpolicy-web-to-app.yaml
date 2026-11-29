@@ -1,0 +1,22 @@
+# Allows ONLY pods labeled tier=web to reach pods labeled tier=app-server,
+# on port 5000. Equivalent to a cloud security group rule:
+#   Source: sg-web   Destination: sg-app   Port: 5000/tcp   Action: ALLOW
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web-to-app
+  namespace: hybrid-app
+spec:
+  podSelector:
+    matchLabels:
+      tier: app-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              tier: web
+      ports:
+        - protocol: TCP
+          port: 5000

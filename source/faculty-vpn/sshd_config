@@ -1,0 +1,26 @@
+# faculty-vpn: simulates a VPN concentrator / bastion host that faculty
+# connect to from home or campus (published as host port 2222).
+#
+# Security control demonstrated: PermitOpen restricts which destination
+# host:port a faculty SSH session is allowed to port-forward to. Faculty
+# can tunnel to the teaching application (app-server:5000) but CANNOT
+# forward to the database (database:5432) or any admin resource, even
+# though they have valid VPN/SSH credentials. This models least-privilege
+# remote access rather than "VPN = full network access."
+
+Port 22
+PermitRootLogin no
+PasswordAuthentication yes
+PubkeyAuthentication yes
+
+# Faculty account is only permitted to open a tunnel to the teaching app.
+Match User faculty
+    AllowTcpForwarding yes
+    PermitOpen app-server:5000
+    X11Forwarding no
+    PermitTunnel no
+
+# Guest account (for comparison in testing): no forwarding at all.
+Match User guest
+    AllowTcpForwarding no
+    X11Forwarding no
